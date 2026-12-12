@@ -1,0 +1,9 @@
+Agent-team reproducible core
+
+This fresh derivative reimplements small ideas from private Turtle configuration;
+it contains no Turtle commit history, private identities or operational data.
+
+Upstream dependencies are fetched by their pinned sources/images and retain their
+licenses. Buzz 0.3.0 is Apache-2.0 (block/buzz). Hermes Agent and LiteLLM retain
+their respective upstream licenses; consult the locked sources before release.
+See docs/PROVENANCE.md for exact revisions and the limits of this notice.

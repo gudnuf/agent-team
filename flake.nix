@@ -11,35 +11,73 @@
     };
   };
 
-  outputs = inputs@{ self, nixpkgs, litellm-nixpkgs, hermes, buzz, ... }:
+  outputs =
+    inputs@{
+      self,
+      nixpkgs,
+      litellm-nixpkgs,
+      hermes,
+      buzz,
+      ...
+    }:
     let
-      systems = [ "x86_64-linux" "aarch64-linux" ];
-      forAll = f: nixpkgs.lib.genAttrs systems (system: f {
-        inherit system;
-        pkgs = import nixpkgs { inherit system; };
-        litellm = litellm-nixpkgs.legacyPackages.${system}.litellm;
-      });
-    in {
-      packages = forAll ({ pkgs, system, litellm, ... }:
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      forAll =
+        f:
+        nixpkgs.lib.genAttrs systems (
+          system:
+          f {
+            inherit system;
+            pkgs = import nixpkgs { inherit system; };
+            litellm = litellm-nixpkgs.legacyPackages.${system}.litellm;
+          }
+        );
+    in
+    {
+      formatter = forAll ({ pkgs, ... }: pkgs.nixfmt-tree);
+      packages = forAll (
+        {
+          pkgs,
+          system,
+          litellm,
+          ...
+        }:
         let
           buzzPackage = pkgs.callPackage ./packages/buzz.nix { inherit buzz; };
-          demo = pkgs.callPackage ./tests/demo.nix {
-            agentTeamFlake = self;
-            inherit buzzPackage litellm;
-          };
-        in {
+          nipOa = pkgs.callPackage ./packages/nip-oa.nix { };
+          demo =
+            if system == "x86_64-linux" then
+              pkgs.callPackage ./tests/demo.nix {
+                agentTeamFlake = self;
+                inherit buzzPackage litellm;
+              }
+            else
+              null;
+        in
+        nixpkgs.lib.optionalAttrs (demo != null) {
           inherit buzzPackage;
           litellm = litellm;
           hermes = hermes.packages.${system}.default;
           demo = pkgs.writeShellApplication {
             name = "agent-team-demo";
             text = ''
+              output="''${AGENT_TEAM_DEMO_OUTPUT:-$PWD/demo-output}"
+              mkdir -p "$output"
               exec ${demo.driver}/bin/nixos-test-driver \
-                --output-dir "''${AGENT_TEAM_DEMO_OUTPUT:-$PWD/demo-output}" "$@"
+                -o "$output" "$@"
             '';
           };
           default = buzzPackage;
-        });
+        }
+        // {
+          inherit buzzPackage litellm nipOa;
+          hermes = hermes.packages.${system}.default;
+          default = buzzPackage;
+        }
+      );
 
       nixosModules = {
         relay = ./modules/relay.nix;
@@ -57,6 +95,7 @@
           _module.args.agentTeam = {
             buzzPackage = self.packages.${pkgs.stdenv.hostPlatform.system}.buzzPackage;
             litellmPackage = litellm-nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.litellm;
+            nipOaPackage = pkgs.callPackage ./packages/nip-oa.nix { };
           };
         };
       };
@@ -64,18 +103,47 @@
       nixosConfigurations.local-demo = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
+          "${nixpkgs}/nixos/modules/virtualisation/qemu-vm.nix"
           self.nixosModules.default
           ./examples/local.nix
           ./examples/demo-vm.nix
         ];
       };
 
-      checks = forAll ({ pkgs, litellm, ... }: {
-        demo = pkgs.callPackage ./tests/demo.nix {
-          agentTeamFlake = self;
-          buzzPackage = self.packages.${pkgs.system}.buzzPackage;
-          inherit litellm;
-        };
-      });
+      checks = forAll (
+        { pkgs, litellm, ... }:
+        {
+          python =
+            pkgs.runCommand "agent-team-python-check"
+              {
+                nativeBuildInputs = [
+                  pkgs.python3
+                  (pkgs.callPackage ./packages/nip-oa.nix { })
+                ];
+              }
+              ''
+                python3 -m unittest discover -v -s ${./tests} -p 'test_model_fixture.py'
+                agent-team-nip-oa selftest
+                touch $out
+              '';
+          evaluate =
+            (nixpkgs.lib.nixosSystem {
+              system = pkgs.system;
+              modules = [
+                "${nixpkgs}/nixos/modules/virtualisation/qemu-vm.nix"
+                self.nixosModules.default
+                ./examples/local.nix
+                ./examples/demo-vm.nix
+              ];
+            }).config.system.build.toplevel;
+        }
+        // nixpkgs.lib.optionalAttrs (pkgs.system == "x86_64-linux") {
+          demo = pkgs.callPackage ./tests/demo.nix {
+            agentTeamFlake = self;
+            buzzPackage = self.packages.${pkgs.system}.buzzPackage;
+            inherit litellm;
+          };
+        }
+      );
     };
 }

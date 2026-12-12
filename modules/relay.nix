@@ -1,12 +1,22 @@
 # Private Buzz relay plus first-start identities. Secrets never enter the Nix store.
-{ config, lib, pkgs, agentTeam, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  agentTeam,
+  ...
+}:
 let
   cfg = config.services.agent-team.relay;
   backend = config.virtualisation.oci-containers.backend;
   runtime = "${config.virtualisation.${backend}.package}/bin/${backend}";
   network = "agent-team-buzz";
   unit = name: "${backend}-agent-team-${name}.service";
-  locked = [ "--network=${network}" "--cap-drop=ALL" "--security-opt=no-new-privileges" ];
+  locked = [
+    "--network=${network}"
+    "--cap-drop=ALL"
+    "--security-opt=no-new-privileges"
+  ];
   containerUser = "${toString cfg.uid}:${toString cfg.uid}";
   keyScript = name: ''
     if [ ! -s ${cfg.stateDir}/keys/${name}.env ]; then
@@ -20,13 +30,26 @@ let
       printf 'BUZZ_PRIVATE_KEY=%s\n' "$sec" > ${cfg.stateDir}/keys/${name}.env
     fi
   '';
-  orderedContainers = lib.genAttrs
-    (map (name: "${backend}-agent-team-${name}") [ "postgres" "redis" "silo" "relay" ])
-    (_: {
-      after = [ "agent-team-relay-secrets.service" "agent-team-relay-network.service" ];
-      requires = [ "agent-team-relay-secrets.service" "agent-team-relay-network.service" ];
-    });
-in {
+  orderedContainers =
+    lib.genAttrs
+      (map (name: "${backend}-agent-team-${name}") [
+        "postgres"
+        "redis"
+        "silo"
+        "relay"
+      ])
+      (_: {
+        after = [
+          "agent-team-relay-secrets.service"
+          "agent-team-relay-network.service"
+        ];
+        requires = [
+          "agent-team-relay-secrets.service"
+          "agent-team-relay-network.service"
+        ];
+      });
+in
+{
   options.services.agent-team.relay = {
     enable = lib.mkEnableOption "a private Buzz relay";
     host = lib.mkOption {
@@ -52,12 +75,31 @@ in {
     identities = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      example = [ "assistant" "coordinator" ];
+      example = [ "coordinator" ];
+      description = "Identities directly admitted as relay members.";
     };
-    stateDir = lib.mkOption { type = lib.types.path; default = "/var/lib/agent-team/relay"; };
-    port = lib.mkOption { type = lib.types.port; default = 3000; };
-    healthPort = lib.mkOption { type = lib.types.port; default = 3001; };
-    uid = lib.mkOption { type = lib.types.int; default = 3899; };
+    delegatedIdentities = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "assistant" ];
+      description = "Identities admitted later through a NIP-OA owner tag, not pre-admitted directly.";
+    };
+    stateDir = lib.mkOption {
+      type = lib.types.path;
+      default = "/var/lib/agent-team/relay";
+    };
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 3000;
+    };
+    healthPort = lib.mkOption {
+      type = lib.types.port;
+      default = 3001;
+    };
+    uid = lib.mkOption {
+      type = lib.types.int;
+      default = 3899;
+    };
     allowTagOnlyImages = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -87,11 +129,34 @@ in {
   };
   config = lib.mkIf cfg.enable {
     assertions = [
-      { assertion = cfg.identities == lib.unique cfg.identities; message = "Agent identities must be unique."; }
-      { assertion = !(lib.elem "owner" cfg.identities); message = "The identity 'owner' is reserved."; }
-      { assertion = cfg.allowTagOnlyImages || lib.all (image: builtins.match ".*@sha256:[0-9a-f]{64}" image != null)
-          [ cfg.relayImage cfg.postgresImage cfg.redisImage cfg.siloImage cfg.mcImage ];
-        message = "All relay images must use immutable sha256 digests."; }
+      {
+        assertion = cfg.identities == lib.unique cfg.identities;
+        message = "Agent identities must be unique.";
+      }
+      {
+        assertion = cfg.delegatedIdentities == lib.unique cfg.delegatedIdentities;
+        message = "Delegated identities must be unique.";
+      }
+      {
+        assertion = lib.intersectLists cfg.identities cfg.delegatedIdentities == [ ];
+        message = "An identity must be either directly admitted or owner-delegated, not both.";
+      }
+      {
+        assertion = !(lib.elem "owner" (cfg.identities ++ cfg.delegatedIdentities));
+        message = "The identity 'owner' is reserved.";
+      }
+      {
+        assertion =
+          cfg.allowTagOnlyImages
+          || lib.all (image: builtins.match ".*@sha256:[0-9a-f]{64}" image != null) [
+            cfg.relayImage
+            cfg.postgresImage
+            cfg.redisImage
+            cfg.siloImage
+            cfg.mcImage
+          ];
+        message = "All relay images must use immutable sha256 digests.";
+      }
     ];
     users.groups.agent-team-relay.gid = cfg.uid;
     users.users.agent-team-relay = {
@@ -117,18 +182,35 @@ in {
         before = lib.optional (cfg.ownerPubkey == null) (unit "relay");
         requiredBy = lib.optional (cfg.ownerPubkey == null) (unit "relay");
         after = [ "systemd-tmpfiles-setup.service" ];
-        path = [ agentTeam.buzzPackage pkgs.coreutils pkgs.gawk ];
+        path = [
+          agentTeam.buzzPackage
+          pkgs.coreutils
+          pkgs.gawk
+        ];
         environment.BUZZ_RELAY_URL = cfg.publicUrl;
-        serviceConfig = { Type = "oneshot"; RemainAfterExit = true; UMask = "0077"; };
-        script = keyScript "owner" + lib.optionalString (cfg.ownerPubkey == null) ''
-          printf 'RELAY_OWNER_PUBKEY=%s\n' "$(cat ${cfg.stateDir}/keys/owner.pub)" > ${cfg.stateDir}/keys/owner-relay.env
-        '';
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          UMask = "0077";
+        };
+        script =
+          keyScript "owner"
+          + lib.optionalString (cfg.ownerPubkey == null) ''
+            printf 'RELAY_OWNER_PUBKEY=%s\n' "$(cat ${cfg.stateDir}/keys/owner.pub)" > ${cfg.stateDir}/keys/owner-relay.env
+          '';
       };
       agent-team-relay-secrets = {
         wantedBy = [ "multi-user.target" ];
         after = [ "systemd-tmpfiles-setup.service" ];
-        path = [ pkgs.openssl pkgs.coreutils ];
-        serviceConfig = { Type = "oneshot"; RemainAfterExit = true; UMask = "0077"; };
+        path = [
+          pkgs.openssl
+          pkgs.coreutils
+        ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          UMask = "0077";
+        };
         script = ''
           d=${cfg.stateDir}/secrets
           gen() { [ -s "$d/$1" ] || openssl rand -hex "$2" > "$d/$1"; }
@@ -152,14 +234,20 @@ in {
         wantedBy = [ "multi-user.target" ];
         after = [ "${backend}.service" ];
         requires = lib.optional (backend == "docker") "docker.service";
-        serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
         script = "${runtime} network inspect ${network} >/dev/null 2>&1 || ${runtime} network create ${network}";
       };
       agent-team-bucket = {
         wantedBy = [ "multi-user.target" ];
         after = [ (unit "silo") ];
         requires = [ (unit "silo") ];
-        serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
         script = ''
           for i in $(seq 1 30); do
             if ${runtime} run --rm --network=${network} --env-file ${cfg.stateDir}/secrets/silo.env \
@@ -179,10 +267,22 @@ in {
       agent-team-identities = {
         description = "Generate and admit runtime Buzz identities";
         wantedBy = [ "multi-user.target" ];
-        after = [ (unit "relay") "systemd-tmpfiles-setup.service" ];
+        after = [
+          (unit "relay")
+          "systemd-tmpfiles-setup.service"
+        ];
         requires = [ (unit "relay") ];
-        path = [ pkgs.coreutils pkgs.gawk pkgs.curl ];
-        serviceConfig = { Type = "oneshot"; RemainAfterExit = true; UMask = "0077"; };
+        path = [
+          agentTeam.buzzPackage
+          pkgs.coreutils
+          pkgs.gawk
+          pkgs.curl
+        ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          UMask = "0077";
+        };
         script = ''
           for i in $(seq 1 60); do
             curl -fsS -o /dev/null http://127.0.0.1:${toString cfg.healthPort}/_readiness && break
@@ -190,32 +290,54 @@ in {
           done
           curl -fsS -o /dev/null http://127.0.0.1:${toString cfg.healthPort}/_readiness
           ${lib.concatMapStrings (name: ''
-            out=$(${runtime} exec -i agent-team-relay buzz-admin generate-key </dev/null)
             if [ ! -s ${cfg.stateDir}/keys/${name}.env ]; then
+              out=$(${runtime} exec -i agent-team-relay buzz-admin generate-key </dev/null)
               pub=$(printf '%s\n' "$out" | awk '/^Public key:/ {print $3}')
               sec=$(printf '%s\n' "$out" | awk '/^Secret key:/ {print $3}')
               [ ''${#pub} -eq 64 ] && [ ''${#sec} -eq 64 ] || { echo "could not parse key" >&2; exit 1; }
               printf '%s\n' "$pub" > ${cfg.stateDir}/keys/${name}.pub
               printf 'BUZZ_PRIVATE_KEY=%s\n' "$sec" > ${cfg.stateDir}/keys/${name}.env
             fi
-            ${runtime} exec -i agent-team-relay buzz-admin add-member \
-              --pubkey "$(cat ${cfg.stateDir}/keys/${name}.pub)" --role member </dev/null
-          '') cfg.identities}
+            ${lib.optionalString (lib.elem name cfg.identities) ''
+              ${runtime} exec -i agent-team-relay buzz-admin add-member \
+                --pubkey "$(cat ${cfg.stateDir}/keys/${name}.pub)" --role member </dev/null
+              # Directly admitted identities can publish their own profile now.
+              set -a
+              . ${cfg.stateDir}/keys/${name}.env
+              set +a
+              export BUZZ_RELAY_URL=${cfg.publicUrl}
+              buzz --format compact users set-profile --name '${name}' \
+                --about 'Synthetic agent; generated at runtime' >/dev/null
+              unset BUZZ_PRIVATE_KEY
+            ''}
+            # Delegated identities publish their profile in the harness's root
+            # preparation step, after minting their NIP-OA authorization.
+          '') (cfg.identities ++ cfg.delegatedIdentities)}
         '';
       };
     };
     virtualisation.oci-containers.containers = {
       agent-team-postgres = {
         image = cfg.postgresImage;
-        environment = { POSTGRES_DB = "buzz"; POSTGRES_USER = "buzz"; PGDATA = "/var/lib/postgresql/data/pgdata"; };
+        environment = {
+          POSTGRES_DB = "buzz";
+          POSTGRES_USER = "buzz";
+          PGDATA = "/var/lib/postgresql/data/pgdata";
+        };
         environmentFiles = [ "${cfg.stateDir}/secrets/postgres.env" ];
         volumes = [ "${cfg.stateDir}/postgres:/var/lib/postgresql/data" ];
-        extraOptions = [ "--network=${network}" "--security-opt=no-new-privileges" ];
+        extraOptions = [
+          "--network=${network}"
+          "--security-opt=no-new-privileges"
+        ];
       };
       agent-team-redis = {
         image = cfg.redisImage;
         entrypoint = "/bin/sh";
-        cmd = [ "-c" ''exec redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"'' ];
+        cmd = [
+          "-c"
+          ''exec redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"''
+        ];
         environmentFiles = [ "${cfg.stateDir}/secrets/redis.env" ];
         volumes = [ "${cfg.stateDir}/redis:/data" ];
         user = "999:1000";
@@ -223,7 +345,12 @@ in {
       };
       agent-team-silo = {
         image = cfg.siloImage;
-        cmd = [ "server" "/data" "--console-address" ":9001" ];
+        cmd = [
+          "server"
+          "/data"
+          "--console-address"
+          ":9001"
+        ];
         environmentFiles = [ "${cfg.stateDir}/secrets/silo.env" ];
         volumes = [ "${cfg.stateDir}/silo:/data" ];
         user = containerUser;
@@ -231,7 +358,11 @@ in {
       };
       agent-team-relay = {
         image = cfg.relayImage;
-        dependsOn = [ "agent-team-postgres" "agent-team-redis" "agent-team-silo" ];
+        dependsOn = [
+          "agent-team-postgres"
+          "agent-team-redis"
+          "agent-team-silo"
+        ];
         environment = {
           RELAY_URL = cfg.publicUrl;
           BUZZ_DOMAIN = cfg.host;
@@ -251,9 +382,12 @@ in {
           BUZZ_ALLOW_NIP_OA_AUTH = "true";
           BUZZ_MULTI_COMMUNITY_RELAY = "false";
           BUZZ_PUSH_ENABLED = "false";
-        } // lib.optionalAttrs (cfg.ownerPubkey != null) { RELAY_OWNER_PUBKEY = cfg.ownerPubkey; };
-        environmentFiles = [ "${cfg.stateDir}/secrets/relay.env" ]
-          ++ lib.optional (cfg.ownerPubkey == null) "${cfg.stateDir}/keys/owner-relay.env";
+        }
+        // lib.optionalAttrs (cfg.ownerPubkey != null) { RELAY_OWNER_PUBKEY = cfg.ownerPubkey; };
+        environmentFiles = [
+          "${cfg.stateDir}/secrets/relay.env"
+        ]
+        ++ lib.optional (cfg.ownerPubkey == null) "${cfg.stateDir}/keys/owner-relay.env";
         volumes = [ "${cfg.stateDir}/git:/data/git" ];
         ports = [
           "127.0.0.1:${toString cfg.port}:3000"

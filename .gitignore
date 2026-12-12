@@ -8,3 +8,5 @@ demo-output/
 coverage/
 __pycache__/
 *.pyc
+.local-evidence/
+*.log

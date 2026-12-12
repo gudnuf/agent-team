@@ -4,7 +4,8 @@
   services.agent-team = {
     relay = {
       enable = true;
-      identities = [ "assistant" "coordinator" ];
+      identities = [ "coordinator" ];
+      delegatedIdentities = [ "assistant" ];
     };
     model-gateway = {
       enable = true;
@@ -13,6 +14,8 @@
     };
     harness = {
       enable = true;
+      # Generated local control identity only; never an external owner's key.
+      ownerPrivateKeyFile = "/var/lib/agent-team/relay/keys/owner.env";
       agents.assistant.systemPrompt = ''
         You are Assistant, a synthetic Buzz team member.
         The owner will ask you to write demo-output.txt in your work directory.
