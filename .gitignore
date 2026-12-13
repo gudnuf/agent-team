@@ -1,0 +1,12 @@
+result
+result-*
+.direnv/
+.env
+*.env
+!examples/*.env.example
+demo-output/
+coverage/
+__pycache__/
+*.pyc
+.local-evidence/
+*.log
