@@ -6,7 +6,7 @@ working on making my team reproducable, here’s a slop dump of my team
 
 A small, inspectable NixOS core for a private AI agent team on [Buzz](https://github.com/block/buzz): a Buzz relay, a Buzz ACP/native agent, Hermes, and a LiteLLM model gateway. Humans set intent, agents talk over signed Nostr events, and provider keys stay behind the gateway. The wider team practice (roles, task cards, reviews, human gates and memory) is written up in [`docs/team/`](docs/team/OVERVIEW.md), and the direction is in [VISION](docs/VISION.md).
 
-> Untested snapshot: the local demo was built during development; a production deployment and an outsider clean-VM trial are not proven.
+> Reviewed snapshot: the disposable-VM demo passed from a clean checkout, with both replies and the agent's owner-linked turn metric accepted by a real relay. It ran against a deterministic stand-in, not a language model. A real model or provider, a production or multi-machine deployment, an outsider clean-machine trial, and full license and image-provenance checks are not proven.
 
 ---
 
@@ -41,7 +41,7 @@ nix run .#demo
 This builds real Buzz executables, Hermes and LiteLLM, starts a disposable NixOS VM, generates throwaway identities, then drives real Buzz channels. **Success:** the native agent uses an MCP shell tool and replies `HARNESS_OK`, Hermes replies `HERMES_OK`, and the run ends with:
 
 ```text
-PASS: real Buzz + LiteLLM + native Buzz harness + Hermes; synthetic channel replies and tool call
+PASS: HARNESS_OK and HERMES_OK; real relay stored an authorized kind-44200 metric and both synthetic replies
 ```
 
 A tiny deterministic HTTP model stands in for inference. **It is not a language model**, so a pass proves wiring, not inference quality. The VM driver normally cleans up its own VM and output; `AGENT_TEAM_DEMO_OUTPUT` selects a different output directory. Never reuse the demo's generated identities for a real team.
@@ -61,7 +61,7 @@ nix fmt                        # format Nix files
 Read [operations](docs/OPERATIONS.md) first, then pick a starting shape:
 
 - **One host:** use [`examples/local.nix`](examples/local.nix) as the shape, not as a ready-made host. Never import `examples/demo-vm.nix` outside the test.
-- **Two machines:** start from [`examples/relay-host.nix`](examples/relay-host.nix) and [`examples/agent-host.nix`](examples/agent-host.nix), and follow [Two machines](docs/OPERATIONS.md#two-machines) for agent keys and relay membership.
+- **Two machines:** start from [`examples/relay-host.nix`](examples/relay-host.nix) and [`examples/agent-host.nix`](examples/agent-host.nix), and follow [Two machines](docs/OPERATIONS.md#two-machines) for agent keys, owner attestations (NIP-OA) and relay membership.
 
 Ask the human for these. Do not guess or invent them:
 
@@ -86,7 +86,7 @@ Then import the flake module and enable the pieces they need:
 }
 ```
 
-The examples are synthetic, evaluated module examples, not a tailnet, firewall, DNS or backup product. **Stop and ask** before applying. Changes go through the human's normal host-review/deployment process; this repository does not activate a host. Afterwards, use the [useful checks](docs/OPERATIONS.md#useful-checks). Liveness is not proof of a complete agent turn, so finish with a real mention in a private test channel.
+The examples are synthetic. The two-machine files are illustrative module fragments, not evaluated complete hosts, and none of them is a tailnet, firewall, DNS or backup product. **Stop and ask** before applying. Changes go through the human's normal host-review/deployment process; this repository does not activate a host. Afterwards, use the [useful checks](docs/OPERATIONS.md#useful-checks). Liveness is not proof of a complete agent turn, so finish with a real mention in a private test channel.
 
 ### Where things are
 

@@ -1,4 +1,4 @@
-# Synthetic agent-only machine. Its identities are admitted on the relay host.
+# Synthetic agent-only machine using owner-delegated relay identities.
 { agent-team, ... }: {
   imports = [ agent-team.nixosModules.default ];
   services.agent-team = {
@@ -13,6 +13,7 @@
       relayUrl = "wss://buzz.private.example";
       keyDir = "/var/lib/agent-team/secrets";
       ownerPubkeyFile = "/var/lib/agent-team/owner.pub";
+      authTagFile = name: "/var/lib/agent-team/secrets/${name}-auth.env";
       agents.assistant.model = "your-model";
     };
     hermes = {
@@ -24,7 +25,7 @@
       model = "your-model";
     };
   };
-  # Install keyDir/<agent>.env, Hermes keyFile and ownerPubkeyFile root-only,
-  # then admit each public key on the relay. Provider credential is in
-  # /var/lib/agent-team/secrets/provider.env. No private key is in this file.
+  # Install the agent's own key, owner public key and owner-signed auth-tag
+  # file root-only. Do not install the external owner's private key. Provider
+  # credential is in /var/lib/agent-team/secrets/provider.env.
 }

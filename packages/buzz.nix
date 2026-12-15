@@ -1,5 +1,9 @@
 # Unmodified Buzz release: CLI, relay admin, ACP bridge, native agent and tools.
-{ lib, pkgs, buzz }:
+{
+  lib,
+  pkgs,
+  buzz,
+}:
 pkgs.rustPlatform.buildRustPackage {
   pname = "agent-team-buzz";
   version = "0.3.0";
@@ -9,16 +13,26 @@ pkgs.rustPlatform.buildRustPackage {
     allowBuiltinFetchGit = true;
   };
   cargoBuildFlags = [
-    "-p" "buzz-acp"
-    "-p" "buzz-cli"
-    "-p" "buzz-agent"
-    "-p" "buzz-dev-mcp"
-    "-p" "buzz-admin"
+    "-p"
+    "buzz-acp"
+    "-p"
+    "buzz-cli"
+    "-p"
+    "buzz-agent"
+    "-p"
+    "buzz-dev-mcp"
+    "-p"
+    "buzz-admin"
   ];
   # The disposable end-to-end test exercises the built executables. The full
   # upstream Rust suite includes database/relay integration and is not run here.
   doCheck = false;
-  nativeBuildInputs = with pkgs; [ pkg-config cmake perl protobuf ];
+  nativeBuildInputs = with pkgs; [
+    pkg-config
+    cmake
+    perl
+    protobuf
+  ];
   buildInputs = [ pkgs.openssl ];
   env.OPENSSL_NO_VENDOR = "1";
   meta = {

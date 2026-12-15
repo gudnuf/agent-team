@@ -1,10 +1,25 @@
 # One loopback LiteLLM door. Provider credentials stay in root-owned env files.
-{ config, lib, pkgs, agentTeam, ... }:
-let cfg = config.services.agent-team.model-gateway; in {
+{
+  config,
+  lib,
+  pkgs,
+  agentTeam,
+  ...
+}:
+let
+  cfg = config.services.agent-team.model-gateway;
+in
+{
   options.services.agent-team.model-gateway = {
     enable = lib.mkEnableOption "the local LiteLLM gateway";
-    port = lib.mkOption { type = lib.types.port; default = 4400; };
-    package = lib.mkOption { type = lib.types.package; default = agentTeam.litellmPackage; };
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 4400;
+    };
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = agentTeam.litellmPackage;
+    };
     providerEnvironmentFile = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/agent-team/secrets/provider.env";
@@ -15,7 +30,10 @@ let cfg = config.services.agent-team.model-gateway; in {
       example = "https://openai-compatible.provider.example/v1";
       description = "Provider base URL. The local test uses a loopback stub.";
     };
-    model = lib.mkOption { type = lib.types.str; example = "your-model-name"; };
+    model = lib.mkOption {
+      type = lib.types.str;
+      example = "your-model-name";
+    };
     clientEnvironmentFile = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/agent-team/secrets/gateway-client.env";
@@ -30,15 +48,17 @@ let cfg = config.services.agent-team.model-gateway; in {
       port = cfg.port;
       environmentFile = "/run/agent-team-model-gateway/env";
       settings = {
-        model_list = [{
-          model_name = cfg.model;
-          litellm_params = {
-            model = "openai/${cfg.model}";
-            api_base = cfg.providerBaseUrl;
-            api_key = "os.environ/PROVIDER_API_KEY";
-            max_parallel_requests = 2;
-          };
-        }];
+        model_list = [
+          {
+            model_name = cfg.model;
+            litellm_params = {
+              model = "openai/${cfg.model}";
+              api_base = cfg.providerBaseUrl;
+              api_key = "os.environ/PROVIDER_API_KEY";
+              max_parallel_requests = 2;
+            };
+          }
+        ];
         router_settings = {
           routing_strategy = "simple-shuffle";
           timeout = 120;
@@ -61,7 +81,11 @@ let cfg = config.services.agent-team.model-gateway; in {
       wantedBy = [ "multi-user.target" ];
       before = [ "litellm.service" ];
       requiredBy = [ "litellm.service" ];
-      path = [ pkgs.coreutils pkgs.openssl pkgs.gnugrep ];
+      path = [
+        pkgs.coreutils
+        pkgs.openssl
+        pkgs.gnugrep
+      ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
