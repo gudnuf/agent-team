@@ -62,13 +62,23 @@ pkgs.testers.nixosTest {
                         if message.get("pubkey") == author)
             if found:
                 print(f"REPLY_ACCEPTED marker={marker} author={author}")
+            else:
+                # Preserve every relevant journal even when one unit is absent
+                # or fails. Diagnostics must not hide the original timeout.
+                for unit, destination in [
+                    ("agent-team-harness-assistant", "harness"),
+                    ("hermes-agent", "hermes"),
+                    ("litellm", "litellm"),
+                ]:
+                    machine.execute(
+                        f"journalctl -u {unit}.service --no-pager > /tmp/{destination}.log"
+                    )
+                    machine.copy_from_machine(
+                        f"/tmp/{destination}.log", f"{marker}-{destination}.log"
+                    )
             return found
         with machine.nested(f"waiting for {marker}"):
             retry(check, timeout_seconds=240)
-            # Preserve the synthetic conversation on failure, without ever
-            # printing private keys or full service environment.
-            machine.succeed("journalctl -u agent-team-harness-assistant.service --no-pager > /tmp/harness.log")
-            machine.copy_from_machine("/tmp/harness.log", f"{marker}-harness.log")
 
     machine.start()
     machine.wait_for_unit("multi-user.target", timeout=300)
@@ -137,16 +147,17 @@ pkgs.testers.nixosTest {
     machine.succeed("grep -q 'synthetic harness write' /var/lib/agent-team/agents/assistant/work/demo-output.txt")
 
     channel = public("jq -r '.channel_id // .id' /tmp/channel-coordinator.json")
+    # This Hermes pin emits WARNING+ through the journal while its adapter's
+    # INFO logger is suppressed. A mention can arrive before this asynchronous
+    # subscription is live and be missed, so wait for the relay's REQ before
+    # sending the prompt. The real reply below remains the transport assertion.
+    machine.wait_until_succeeds("journalctl -u docker-agent-team-relay.service --no-pager | grep -q 'hermes-buzz-membership'", timeout=180)
     public(
         "set -a; . /var/lib/agent-team/relay/keys/owner.env; set +a; "
         "export BUZZ_RELAY_URL=ws://localhost:3000; "
         f"buzz messages send --channel {channel} --mention {coordinator} --content - <<'EOF'\n"
         "@Coordinator reply with exactly HERMES_OK.\nEOF"
     )
-    # This Hermes pin emits WARNING+ through the journal while its adapter's
-    # INFO logger is suppressed. Relay WS auth plus the real reply below are
-    # the transport assertions, not a mere liveness endpoint.
-    machine.wait_until_succeeds("journalctl -u docker-agent-team-relay.service --no-pager | grep -q 'hermes-buzz-membership'", timeout=180)
     wait_reply(channel, coordinator, "HERMES_OK")
     machine.succeed("stat -c '%a' /var/lib/agent-team/relay/keys/owner.env | grep -qx 600")
     machine.succeed("stat -c '%a' /var/lib/agent-team/secrets/gateway-client.env | grep -qx 600")
