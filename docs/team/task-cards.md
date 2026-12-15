@@ -80,4 +80,4 @@ Opens at: private preview link in thread (synthetic)
 History: logs/recipe-offline-list.log
 ```
 
-A second synthetic card, with an owner ask, is in [examples/synthetic-card.md](../examples/synthetic-card.md).
+A second synthetic card, with an owner ask, is in [examples/team/synthetic-card.md](../../examples/team/synthetic-card.md).

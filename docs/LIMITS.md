@@ -8,4 +8,4 @@
 - **Lifecycle:** no deferred idle restart coordinator, graceful fleet upgrade, relay migration or retention policy is supplied. First-start key generation is not a disaster-recovery system.
 - **Security:** generated local owner keys mint agent-bound NIP-OA attestations; remote agents must receive externally provisioned attestation files. No owner private key is distributed to agents. Registry signatures and complete dependency/license scanning are not yet done.
 - **Lineage:** canonical Turtle history is publication-unsafe and intentionally absent. Old Forge is not a verified complete archive, and no Forge implementation is claimed.
-- **Review:** until the exact final commit passes Assay Deep review and receives explicit publication approval, this remains a private local candidate.
+- **Review:** the code in this snapshot passed an independent review that ran the disposable-VM demo from a clean checkout, and the owner approved publication. That review did not cover a real model or provider, a production or multi-machine deployment, an outsider fresh-machine run, or full license and image provenance.

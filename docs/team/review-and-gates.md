@@ -29,7 +29,7 @@ NOT RUN: <list, with reason>
 Defects (blocking): <list, or none>
 Follow-ups (non-blocking): <list>
 ```
-See [examples/synthetic-review-report.md](../examples/synthetic-review-report.md).
+See [examples/team/synthetic-review-report.md](../../examples/team/synthetic-review-report.md).
 
 ### Limits on review loops
 - **Two FAILs on one approach → change approach.** The builder brings in Quill for a different approach instead of trying a third variation.

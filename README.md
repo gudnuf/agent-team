@@ -94,7 +94,9 @@ The examples are synthetic. The two-machine files are illustrative module fragme
 - `modules/harness.nix`: one sandboxed Unix identity per agent; Buzz ACP to `buzz-agent` by default, with an ACP-compatible command option for other harnesses.
 - `modules/hermes.nix`: upstream Hermes v1.0.0's native NixOS module, Buzz transport and runtime-only credentials.
 - `modules/model-gateway.nix`: loopback-only LiteLLM, one provider env file and one local client credential.
-- `examples/`: synthetic two-agent team, a disposable VM, and independently deployable relay/agent hosts.
+- `packages/`: the unmodified pinned Buzz release, and `agent-team-nip-oa`, the small tool that mints an agent's owner attestation.
+- `tests/`: the disposable-VM demo, the deterministic stand-in model and its unit tests.
+- `examples/`: synthetic two-agent team, a disposable VM, and relay-host and agent-host fragments for two machines.
 - `docs/`: [architecture](docs/ARCHITECTURE.md), [operations](docs/OPERATIONS.md), [security](docs/SECURITY.md), [limits](docs/LIMITS.md) and [provenance](docs/PROVENANCE.md); team practice in [`docs/team/`](docs/team/OVERVIEW.md) with synthetic examples in [`examples/team/`](examples/team/).
 
 ### Out of scope: don't claim or build these

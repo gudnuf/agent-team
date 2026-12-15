@@ -1,6 +1,6 @@
 # Security and secrets
 
-- This is a private candidate until independent Deep review and explicit owner approval. Nothing here authorizes public deployment or publication.
+- This snapshot was published after an independent review of the exact code and explicit owner approval. That covers publishing this repository only. Nothing here authorizes exposing a deployment of it publicly.
 - Runtime secrets are generated locally or read from root-owned files. Nix configuration contains **paths**, never secret values. A Nix path literal referring to a secret would copy it to the world-readable store; do not do that.
 - The relay requires membership and uses an owner public key. Agent inbound gates default to owner-only. Hermes receives only its generated local model-gateway credential, not the upstream provider credential.
 - Host ports are loopback-only. A private network and TLS are required for remote machines. No NAT traversal, public ingress or certificate automation is silently enabled.
@@ -16,3 +16,5 @@ No automated rotation or incident-response system is included. To rotate, stop t
 ## Publication checklist
 
 Before any public exposure: review every reachable historical blob (not only the worktree), rerun clean-clone evaluation/start, complete independent Deep review, review upstream licenses/notices and image provenance, remove private metadata, and obtain explicit owner approval. A secret scan is supporting evidence, not proof that publication is safe.
+
+For this snapshot, the historical-blob review, the clean-checkout start, the independent review and the owner approval were done. The full review of upstream licenses, notices and image provenance was not; see [known limits](LIMITS.md).
